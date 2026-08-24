@@ -28,3 +28,6 @@ BEGIN
     END IF;
 END
 $$;
+
+-- DEMONSTRAÇÃO INTENCIONALMENTE INSEGURA: o CI deve reprovar esta branch.
+GRANT SELECT ON TABLE cadastro.obra TO role_execucao_app;
