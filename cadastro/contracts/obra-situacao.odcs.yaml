@@ -4,7 +4,7 @@ kind: DataContract
 # Identidade do contrato (não confundir esta versão com apiVersion).
 id: urn:ecad:cadastro:obra-situacao
 name: obra-situacao
-version: 1.0.0
+version: 1.1.0
 status: active
 domain: cadastro
 
@@ -69,6 +69,12 @@ schema:
         logicalTypeOptions:
           timezone: true
         examples: ['2026-01-10T09:00:00Z']
+      - id: codigo_legado
+        name: codigo_legado
+        logicalType: string
+        physicalType: text
+        required: false
+        description: Código legado opcional, adicionado de forma compatível.
 
 roles:
   - id: consumidor_execucao
