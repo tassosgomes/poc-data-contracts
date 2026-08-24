@@ -9,7 +9,7 @@ status: active
 domain: cadastro
 
 description:
-  purpose: Situação cadastral corrente das obras musicais publicadas por Cadastro.
+  purpose: Publicar com clareza a situação cadastral corrente das obras musicais.
   usage: Execução e Cálculo usam esta view como fronteira e mantêm uma projeção local.
   limitations: O contrato não publica observacao_interna nem qualquer outra coluna do modelo privado.
 
