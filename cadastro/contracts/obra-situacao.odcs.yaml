@@ -1,0 +1,100 @@
+apiVersion: v3.1.0
+kind: DataContract
+
+# Identidade do contrato (não confundir esta versão com apiVersion).
+id: urn:ecad:cadastro:obra-situacao
+name: obra-situacao
+version: 1.0.0
+status: active
+domain: cadastro
+
+description:
+  purpose: Situação cadastral corrente das obras musicais publicadas por Cadastro.
+  usage: Execução e Cálculo usam esta view como fronteira e mantêm uma projeção local.
+  limitations: O contrato não publica observacao_interna nem qualquer outra coluna do modelo privado.
+
+team:
+  name: Squad Cadastro
+  description: Time proprietário do dado e da view de contrato.
+  members:
+    - username: squad-cadastro
+      role: Owner
+
+schema:
+  - id: obra_situacao_view
+    name: v_pub_obra_situacao
+    physicalName: cadastro.v_pub_obra_situacao
+    logicalType: object
+    physicalType: view
+    description: Fronteira pública de situação cadastral; expõe exatamente quatro colunas.
+    properties:
+      - id: id_obra
+        name: id_obra
+        logicalType: integer
+        physicalType: integer
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: Identificador estável da obra.
+        examples: [1001]
+      - id: titulo
+        name: titulo
+        logicalType: string
+        physicalType: text
+        required: true
+        description: Título corrente da obra.
+        examples: ['Aquarela do Brasil']
+      - id: situacao_cadastral
+        name: situacao_cadastral
+        logicalType: string
+        physicalType: text
+        required: true
+        description: Estado cadastral corrente; mudanças neste conjunto são breaking changes sem aprovação major.
+        customProperties:
+          - property: enumValues
+            value:
+              - LIBERADO
+              - PENDENTE_IDENTIFICACAO
+              - EM_DUPLICIDADE
+              - BLOQUEADO
+              - CANCELADO
+            description: Valores permitidos pela enum de negócio da situação cadastral.
+        examples: [LIBERADO]
+      - id: atualizado_em
+        name: atualizado_em
+        logicalType: timestamp
+        physicalType: timestamp with time zone
+        required: true
+        description: Instante da última atualização cadastral.
+        logicalTypeOptions:
+          timezone: true
+        examples: ['2026-01-10T09:00:00Z']
+
+roles:
+  - id: consumidor_execucao
+    role: execucao
+    description: Consome a view por meio de execucao.mv_obra_situacao.
+    access: read
+  - id: consumidor_calculo
+    role: calculo
+    description: Consome a view por meio de calculo.mv_obra_situacao.
+    access: read
+
+slaProperties:
+  - id: projection_refresh_frequency
+    property: frequency
+    value: 5
+    unit: minutes
+    driver: operational
+    element: v_pub_obra_situacao
+    description: As projeções locais devem ser atualizadas, no máximo, a cada cinco minutos.
+
+customProperties:
+  - property: consumers
+    value:
+      - execucao
+      - calculo
+    description: Domínios consumidores registrados no contrato.
+  - property: contractBoundary
+    value: cadastro.v_pub_obra_situacao
+    description: Objeto físico que implementa a fronteira publicada.

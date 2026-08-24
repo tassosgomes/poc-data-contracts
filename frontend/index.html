@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PoC de contratos de dados</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1f2933;
+        --muted: #52606d;
+        --line: #bcccdc;
+        --surface: #ffffff;
+        --background: #f0f4f8;
+        --blue: #155e75;
+        --blue-soft: #e6fffa;
+        --green: #166534;
+        --green-soft: #dcfce7;
+        --amber: #92400e;
+        --amber-soft: #fef3c7;
+        --red: #991b1b;
+        --red-soft: #fee2e2;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--background);
+        font: 16px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      .page {
+        width: min(1400px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 28px 0 42px;
+      }
+
+      header.page-header {
+        margin-bottom: 22px;
+        padding: 22px 24px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+
+      h1, h2, p { margin-top: 0; }
+
+      h1 {
+        margin-bottom: 8px;
+        font-size: clamp(1.45rem, 3vw, 2.1rem);
+        line-height: 1.15;
+      }
+
+      .intro {
+        max-width: 850px;
+        margin-bottom: 18px;
+        color: var(--muted);
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+      }
+
+      button {
+        padding: 9px 14px;
+        border: 1px solid #0e7490;
+        border-radius: 5px;
+        color: #fff;
+        background: var(--blue);
+        font: inherit;
+        font-weight: 650;
+        cursor: pointer;
+      }
+
+      button:hover:not(:disabled) { background: #164e63; }
+      button:focus-visible { outline: 3px solid #67e8f9; outline-offset: 2px; }
+      button:disabled { cursor: wait; opacity: .65; }
+
+      .last-updated,
+      .refresh-feedback {
+        color: var(--muted);
+        font-size: .9rem;
+      }
+
+      .refresh-feedback {
+        width: 100%;
+        margin: 2px 0 0;
+      }
+
+      .refresh-feedback.is-error { color: var(--red); }
+      .refresh-feedback.is-success { color: var(--green); }
+
+      .panels {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        align-items: start;
+      }
+
+      .panel {
+        min-width: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+
+      .panel-header {
+        padding: 18px 18px 14px;
+        border-bottom: 1px solid var(--line);
+        background: #f8fafc;
+      }
+
+      .panel-header h2 {
+        margin-bottom: 7px;
+        font-size: 1.2rem;
+      }
+
+      .panel-description,
+      .panel-source {
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: .9rem;
+      }
+
+      .panel-source {
+        margin-top: 5px;
+        color: var(--blue);
+        font-weight: 650;
+      }
+
+      .panel-body { padding: 14px 18px 18px; }
+
+      .status {
+        min-height: 27px;
+        margin-bottom: 11px;
+        color: var(--muted);
+        font-size: .92rem;
+        font-weight: 650;
+      }
+
+      .status.is-loading { color: var(--blue); }
+      .status.is-success { color: var(--green); }
+      .status.is-warning { color: var(--amber); }
+      .status.is-error { color: var(--red); }
+
+      .source-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px;
+        margin-bottom: 14px;
+        padding: 8px 10px;
+        border-left: 4px solid var(--blue);
+        background: var(--blue-soft);
+        color: var(--muted);
+        font-size: .84rem;
+      }
+
+      .source-line code {
+        color: var(--ink);
+        font-size: .9em;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+      }
+
+      .source-line.is-mismatch {
+        border-left-color: var(--amber);
+        background: var(--amber-soft);
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+      }
+
+      table {
+        width: 100%;
+        min-width: 430px;
+        border-collapse: collapse;
+        font-size: .86rem;
+      }
+
+      th,
+      td {
+        padding: 8px 9px;
+        border-bottom: 1px solid #d9e2ec;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: #334e68;
+        background: #f0f4f8;
+        font-size: .78rem;
+        letter-spacing: .02em;
+        text-transform: uppercase;
+      }
+
+      tbody tr:last-child td { border-bottom: 0; }
+      tbody tr:nth-child(even) { background: #fbfdff; }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: .78rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .badge--liberado,
+      .badge--repassado { color: var(--green); background: var(--green-soft); }
+      .badge--retido,
+      .badge--bloqueado,
+      .badge--cancelado { color: var(--red); background: var(--red-soft); }
+      .badge--pendente_identificacao,
+      .badge--em_duplicidade { color: var(--amber); background: var(--amber-soft); }
+
+      .empty,
+      .error-detail {
+        margin: 0;
+        padding: 12px;
+        border: 1px dashed var(--line);
+        color: var(--muted);
+        font-size: .9rem;
+      }
+
+      .error-detail {
+        border-color: #fca5a5;
+        color: var(--red);
+        background: #fff7f7;
+      }
+
+      .helper-note {
+        margin: 18px 0 0;
+        padding: 12px 14px;
+        border-left: 4px solid #94a3b8;
+        color: var(--muted);
+        background: #e2e8f0;
+        font-size: .9rem;
+      }
+
+      footer {
+        margin-top: 22px;
+        color: var(--muted);
+        font-size: .86rem;
+      }
+
+      @media (max-width: 1080px) {
+        .panels { grid-template-columns: 1fr; }
+        table { min-width: 0; }
+      }
+
+      @media (max-width: 560px) {
+        .page { width: min(100% - 20px, 1400px); padding-top: 10px; }
+        header.page-header { padding: 17px; }
+        .panel-header,
+        .panel-body { padding-left: 14px; padding-right: 14px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="page-header">
+        <h1>PoC — contratos de dados sobre SBA</h1>
+        <p class="intro">
+          A página consulta os três domínios por HTTP. Compare o campo
+          <code>source</code> de cada resposta: Cadastro expõe sua tabela base,
+          enquanto Execução e Cálculo trabalham com suas cópias locais (MVs).
+        </p>
+        <div class="toolbar">
+          <button id="refresh-button" type="button">Atualizar cópias locais</button>
+          <span id="last-updated" class="last-updated" role="status" aria-live="polite">
+            Ainda não carregado.
+          </span>
+          <p id="refresh-feedback" class="refresh-feedback" role="status" aria-live="polite"></p>
+        </div>
+      </header>
+
+      <main class="panels" aria-label="Dados dos domínios">
+        <section class="panel" id="panel-cadastro" aria-labelledby="title-cadastro">
+          <div class="panel-header">
+            <h2 id="title-cadastro">Cadastro</h2>
+            <p class="panel-description">Obras e situação cadastral mantidas pelo produtor.</p>
+            <p class="panel-source">fonte: tabela base (dono do dado)</p>
+          </div>
+          <div class="panel-body">
+            <p class="status is-loading" data-status>Carregando dados de Cadastro…</p>
+            <div class="source-line" data-source-line>
+              <span>source recebido da API:</span>
+              <code data-source>—</code>
+            </div>
+            <div data-content>
+              <p class="empty">Aguardando resposta de <code>GET http://localhost:3001/obras</code>.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-execucao" aria-labelledby="title-execucao">
+          <div class="panel-header">
+            <h2 id="title-execucao">Execução</h2>
+            <p class="panel-description">Róis locais enriquecidos com a situação da obra.</p>
+            <p class="panel-source">fonte: cópia local (MV) — não lê o Cadastro direto</p>
+          </div>
+          <div class="panel-body">
+            <p class="status is-loading" data-status>Carregando dados de Execução…</p>
+            <div class="source-line" data-source-line>
+              <span>source recebido da API:</span>
+              <code data-source>—</code>
+            </div>
+            <div data-content>
+              <p class="empty">Aguardando resposta de <code>GET http://localhost:3002/rois</code>.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-calculo" aria-labelledby="title-calculo">
+          <div class="panel-header">
+            <h2 id="title-calculo">Cálculo</h2>
+            <p class="panel-description">Distribuições e a decisão de repassar ou reter.</p>
+            <p class="panel-source">fonte: cópia local (MV)</p>
+          </div>
+          <div class="panel-body">
+            <p class="status is-loading" data-status>Carregando dados de Cálculo…</p>
+            <div class="source-line" data-source-line>
+              <span>source recebido da API:</span>
+              <code data-source>—</code>
+            </div>
+            <div data-content>
+              <p class="empty">Aguardando resposta de <code>GET http://localhost:3003/distribuicoes</code>.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <p class="helper-note">
+        As MVs são projeções locais: podem ficar defasadas até o refresh. O botão
+        acima solicita <code>POST /refresh-situacao</code> às APIs de Execução e
+        Cálculo e recarrega os três painéis depois das respostas.
+      </p>
+
+      <footer>
+        Frontend estático, sem acesso direto ao PostgreSQL. APIs esperadas em
+        <code>localhost:3001</code>, <code>localhost:3002</code> e <code>localhost:3003</code>.
+      </footer>
+    </div>
+
+    <script>
+      "use strict";
+
+      const panels = {
+        cadastro: {
+          panelId: "panel-cadastro",
+          label: "Cadastro",
+          url: "http://localhost:3001/obras",
+          expectedSource: "cadastro.obra",
+          render: renderCadastro
+        },
+        execucao: {
+          panelId: "panel-execucao",
+          label: "Execução",
+          url: "http://localhost:3002/rois",
+          expectedSource: "execucao.mv_obra_situacao",
+          render: renderExecucao
+        },
+        calculo: {
+          panelId: "panel-calculo",
+          label: "Cálculo",
+          url: "http://localhost:3003/distribuicoes",
+          expectedSource: "calculo.mv_obra_situacao",
+          render: renderCalculo
+        }
+      };
+
+      const refreshUrls = [
+        { label: "Execução", url: "http://localhost:3002/refresh-situacao" },
+        { label: "Cálculo", url: "http://localhost:3003/refresh-situacao" }
+      ];
+      const refreshButton = document.getElementById("refresh-button");
+      const lastUpdated = document.getElementById("last-updated");
+      const refreshFeedback = document.getElementById("refresh-feedback");
+
+      function panelElement(panel) {
+        return document.getElementById(panel.panelId);
+      }
+
+      function panelPart(panel, selector) {
+        return panelElement(panel).querySelector(selector);
+      }
+
+      function setStatus(panel, message, kind) {
+        const status = panelPart(panel, "[data-status]");
+        status.className = "status is-" + kind;
+        status.textContent = message;
+      }
+
+      function clearContent(panel) {
+        panelPart(panel, "[data-content]").replaceChildren();
+      }
+
+      function showLoading(panel) {
+        setStatus(panel, "Carregando dados de " + panel.label + "…", "loading");
+        panelPart(panel, "[data-source]").textContent = "—";
+        panelPart(panel, "[data-source-line]").classList.remove("is-mismatch");
+        clearContent(panel);
+        const loading = document.createElement("p");
+        loading.className = "empty";
+        loading.textContent = "Consultando " + panel.url + "…";
+        panelPart(panel, "[data-content]").append(loading);
+      }
+
+      function showError(panel, error) {
+        setStatus(panel, "Não foi possível carregar " + panel.label + ".", "error");
+        clearContent(panel);
+        const detail = document.createElement("p");
+        detail.className = "error-detail";
+        detail.textContent = error instanceof Error ? error.message : String(error);
+        panelPart(panel, "[data-content]").append(detail);
+      }
+
+      function showSource(panel, source) {
+        const sourceElement = panelPart(panel, "[data-source]");
+        const sourceLine = panelPart(panel, "[data-source-line]");
+        sourceElement.textContent = source || "não informado";
+        const isMismatch = source !== panel.expectedSource;
+        sourceLine.classList.toggle("is-mismatch", isMismatch);
+        sourceLine.title = isMismatch
+          ? "A API retornou uma origem diferente da esperada para este painel."
+          : "Origem confirmada para este painel.";
+        return isMismatch;
+      }
+
+      async function readJson(response, panel) {
+        const body = await response.text();
+        let payload;
+
+        try {
+          payload = body ? JSON.parse(body) : null;
+        } catch (error) {
+          throw new Error(panel.label + " respondeu algo que não é JSON (HTTP " + response.status + ").");
+        }
+
+        if (!response.ok) {
+          const detail = payload && (payload.error || payload.message);
+          throw new Error("HTTP " + response.status + (detail ? ": " + detail : " ao consultar a API.") );
+        }
+
+        if (!payload || !Array.isArray(payload.data)) {
+          throw new Error("Resposta inválida: esperava o envelope { data: [], source: \"…\" }.");
+        }
+
+        return payload;
+      }
+
+      async function loadPanel(panel) {
+        showLoading(panel);
+
+        try {
+          const response = await fetch(panel.url, {
+            method: "GET",
+            headers: { Accept: "application/json" }
+          });
+          const payload = await readJson(response, panel);
+          const sourceMismatch = showSource(panel, payload.source);
+          clearContent(panel);
+          panel.render(panelPart(panel, "[data-content]"), payload.data);
+          const suffix = sourceMismatch
+            ? " Origem retornada diferente da esperada; confira a API."
+            : "";
+          setStatus(
+            panel,
+            payload.data.length + " registro" + (payload.data.length === 1 ? "" : "s") + " carregado" + (payload.data.length === 1 ? "" : "s") + "." + suffix,
+            sourceMismatch ? "warning" : "success"
+          );
+        } catch (error) {
+          showError(panel, error);
+        }
+      }
+
+      async function loadDashboard() {
+        await Promise.all(Object.values(panels).map(loadPanel));
+        lastUpdated.textContent = "Última consulta: " + new Date().toLocaleString("pt-BR");
+      }
+
+      async function refreshCopies() {
+        refreshButton.disabled = true;
+        refreshFeedback.className = "refresh-feedback";
+        refreshFeedback.textContent = "Atualizando as projeções locais de Execução e Cálculo…";
+
+        try {
+          const refreshed = await Promise.all(refreshUrls.map(async (target) => {
+            const response = await fetch(target.url, {
+              method: "POST",
+              headers: { Accept: "application/json" }
+            });
+            const payload = await readRefreshResponse(response);
+            return { target, payload };
+          }));
+          const sources = refreshed
+            .map(({ target, payload }) => payload && payload.source ? payload.source : target.label)
+            .join(" e ");
+          refreshFeedback.className = "refresh-feedback is-success";
+          refreshFeedback.textContent = "Cópias locais atualizadas (" + sources + "). Recarregando painéis…";
+          await loadDashboard();
+          refreshFeedback.textContent = "Cópias locais atualizadas (" + sources + "). Painéis recarregados.";
+        } catch (error) {
+          refreshFeedback.className = "refresh-feedback is-error";
+          refreshFeedback.textContent = "Não foi possível atualizar as cópias: " + (error instanceof Error ? error.message : String(error));
+        } finally {
+          refreshButton.disabled = false;
+        }
+      }
+
+      async function readRefreshResponse(response) {
+        const body = await response.text();
+        let payload = null;
+        try {
+          payload = body ? JSON.parse(body) : null;
+        } catch (error) {
+          throw new Error("A resposta do refresh não é JSON (HTTP " + response.status + ").");
+        }
+        if (!response.ok) {
+          const detail = payload && (payload.error || payload.message);
+          throw new Error("HTTP " + response.status + (detail ? ": " + detail : " ao atualizar a MV."));
+        }
+        return payload;
+      }
+
+      function valueFrom(record, names) {
+        for (const name of names) {
+          if (record && record[name] !== undefined && record[name] !== null) {
+            return record[name];
+          }
+        }
+        return null;
+      }
+
+      function displayValue(value) {
+        if (value === null || value === undefined || value === "") return "—";
+        if (typeof value === "boolean") return value ? "sim" : "não";
+        return String(value);
+      }
+
+      function formatDate(value) {
+        if (!value) return "—";
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? displayValue(value) : date.toLocaleString("pt-BR");
+      }
+
+      function formatMoney(value) {
+        if (value === null || value === undefined || value === "") return "—";
+        const number = Number(value);
+        return Number.isFinite(number)
+          ? number.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+          : displayValue(value);
+      }
+
+      function statusBadge(value) {
+        const text = displayValue(value);
+        const badge = document.createElement("span");
+        const normalized = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_");
+        badge.className = "badge badge--" + normalized.replace(/^_+|_+$/g, "");
+        badge.textContent = text;
+        return badge;
+      }
+
+      function decisionBadge(value) {
+        const text = typeof value === "boolean" ? (value ? "repassado" : "retido") : displayValue(value);
+        const badge = document.createElement("span");
+        const normalized = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_");
+        badge.className = "badge badge--" + normalized.replace(/^_+|_+$/g, "");
+        badge.textContent = text;
+        return badge;
+      }
+
+      function renderTable(container, records, columns, emptyMessage) {
+        if (!records.length) {
+          const empty = document.createElement("p");
+          empty.className = "empty";
+          empty.textContent = emptyMessage;
+          container.append(empty);
+          return;
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "table-wrap";
+        const table = document.createElement("table");
+        const head = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+
+        columns.forEach((column) => {
+          const cell = document.createElement("th");
+          cell.scope = "col";
+          cell.textContent = column.label;
+          headerRow.append(cell);
+        });
+        head.append(headerRow);
+        table.append(head);
+
+        const body = document.createElement("tbody");
+        records.forEach((record) => {
+          const row = document.createElement("tr");
+          columns.forEach((column) => {
+            const cell = document.createElement("td");
+            const value = column.value(record);
+            if (column.render) {
+              cell.append(column.render(value, record));
+            } else {
+              cell.textContent = displayValue(value);
+            }
+            row.append(cell);
+          });
+          body.append(row);
+        });
+        table.append(body);
+        wrapper.append(table);
+        container.append(wrapper);
+      }
+
+      function renderCadastro(container, records) {
+        renderTable(container, records, [
+          { label: "ID obra", value: (record) => valueFrom(record, ["id_obra", "obra_id", "id"]) },
+          { label: "Título", value: (record) => valueFrom(record, ["titulo", "título", "title"]) },
+          {
+            label: "Situação cadastral",
+            value: (record) => valueFrom(record, ["situacao_cadastral", "situacao", "status"]),
+            render: (value) => statusBadge(value)
+          },
+          { label: "Atualizado em", value: (record) => valueFrom(record, ["atualizado_em", "updated_at", "updatedAt"]), render: (value) => document.createTextNode(formatDate(value)) }
+        ], "Nenhuma obra foi retornada pela tabela base.");
+      }
+
+      function renderExecucao(container, records) {
+        renderTable(container, records, [
+          { label: "Rol", value: (record) => valueFrom(record, ["id_rol", "rol_id", "id"]) },
+          { label: "ID obra", value: (record) => valueFrom(record, ["id_obra", "obra_id"]) },
+          {
+            label: "Situação cadastral",
+            value: (record) => valueFrom(record, ["situacao_cadastral", "situacao", "status"]),
+            render: (value) => statusBadge(value)
+          },
+          { label: "Detalhe do rol", value: (record) => valueFrom(record, ["descricao", "descrição", "referencia", "referência", "competencia", "competência", "valor"]) }
+        ], "Nenhum rol foi retornado pela cópia local.");
+      }
+
+      function renderCalculo(container, records) {
+        renderTable(container, records, [
+          { label: "ID distribuição", value: (record) => valueFrom(record, ["id_distribuicao", "distribuicao_id", "id"]) },
+          { label: "ID obra", value: (record) => valueFrom(record, ["id_obra", "obra_id"]) },
+          { label: "Valor", value: (record) => valueFrom(record, ["valor", "valor_distribuicao", "amount"]), render: (value) => document.createTextNode(formatMoney(value)) },
+          {
+            label: "Decisão",
+            value: (record) => valueFrom(record, ["decisao", "decisão", "resultado", "repassado", "status"]),
+            render: (value) => decisionBadge(value)
+          }
+        ], "Nenhuma distribuição foi retornada pela cópia local.");
+      }
+
+      refreshButton.addEventListener("click", refreshCopies);
+      loadDashboard();
+    </script>
+  </body>
+</html>

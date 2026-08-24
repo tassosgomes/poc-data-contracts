@@ -1,0 +1,117 @@
+name: Contract CI
+
+on:
+  push:
+    paths:
+      - 'cadastro/contracts/**'
+      - 'db/**'
+      - 'pipeline/**'
+      - '.github/workflows/contract-ci.yml'
+  pull_request:
+    paths:
+      - 'cadastro/contracts/**'
+      - 'db/**'
+      - 'pipeline/**'
+      - '.github/workflows/contract-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Lint, database proof and compatibility gate
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: poc_data_contracts
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d poc_data_contracts"
+          --health-interval=2s
+          --health-timeout=3s
+          --health-retries=30
+
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGDATABASE: poc_data_contracts
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      ISOLATION_DB_PASSWORD: execucao_dev
+      ADMIN_DB_USER: postgres
+      ADMIN_DB_PASSWORD: postgres
+
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install the pinned contract toolchain
+        run: python -m pip install --disable-pip-version-check 'datacontract-cli==1.1.1' PyYAML
+
+      - name: Confirm datacontract CLI version
+        run: test "$(datacontract --version)" = '1.1.1'
+
+      - name: Lint ODCS contract
+        run: datacontract lint cadastro/contracts/obra-situacao.odcs.yaml
+
+      - name: Apply PostgreSQL migrations
+        run: pipeline/apply_migrations.sh
+
+      - name: Prove consumer isolation
+        run: pipeline/run_isolation.sh
+
+      - name: Compare live view with ODCS
+        run: >-
+          python3 pipeline/verify_view_contract.py
+          --contract cadastro/contracts/obra-situacao.odcs.yaml
+
+      - name: Resolve base contract
+        id: base_contract
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          base_path="$RUNNER_TEMP/base-obra-situacao.odcs.yaml"
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base_sha="${{ github.event.pull_request.base.sha }}"
+          else
+            base_sha="${{ github.event.before }}"
+          fi
+
+          if [[ -n "$base_sha" ]] && git cat-file -e "$base_sha:cadastro/contracts/obra-situacao.odcs.yaml" 2>/dev/null; then
+            git show "$base_sha:cadastro/contracts/obra-situacao.odcs.yaml" > "$base_path"
+            echo "source=git:$base_sha" >> "$GITHUB_OUTPUT"
+          else
+            # First push of a repository has no prior contract. Comparing the
+            # file to itself still runs the parser and policy gate while making
+            # the absence of history explicit in the log.
+            cp cadastro/contracts/obra-situacao.odcs.yaml "$base_path"
+            echo 'source=initial-contract' >> "$GITHUB_OUTPUT"
+          fi
+          echo "path=$base_path" >> "$GITHUB_OUTPUT"
+
+      - name: Detect breaking changes and enforce SemVer
+        # datacontract changelog is the supported ODCS diff command. The
+        # policy script adds the PoC gates for enum/nullability and SemVer:
+        # optional additions need minor, breaking changes need major plus the
+        # Cadastro CODEOWNER review represented by .github/CODEOWNERS.
+        run: >-
+          python3 pipeline/check_contract_compatibility.py
+          "${{ steps.base_contract.outputs.path }}"
+          cadastro/contracts/obra-situacao.odcs.yaml
+
+      - name: Exercise compatible, breaking and grant scenarios
+        env:
+          REQUIRE_DB_FOR_SCENARIOS: '1'
+        run: pipeline/test_four_scenarios.sh
