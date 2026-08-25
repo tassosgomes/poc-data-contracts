@@ -7,13 +7,15 @@ CREATE OR REPLACE VIEW cadastro.v_pub_obra_situacao (
     id_obra,
     titulo,
     situacao_cadastral,
-    atualizado_em
+    atualizado_em,
+    codigo_legado
 ) AS
 SELECT
     o.id_obra,
     o.titulo,
     o.situacao_cadastral::text AS situacao_cadastral,
-    o.atualizado_em
+    o.atualizado_em,
+    NULL::text AS codigo_legado
 FROM cadastro.obra AS o;
 
 ALTER VIEW cadastro.v_pub_obra_situacao OWNER TO role_cadastro_owner;

@@ -29,6 +29,7 @@ trap cleanup EXIT
 
 python3 - "$BASE_CONTRACT" "$TMP_DIR" <<'PY'
 import copy
+import re
 import sys
 from pathlib import Path
 
@@ -52,11 +53,27 @@ description["description"]["purpose"] = "Descrição revisada sem mudança do es
 write("description.yaml", description)
 
 addition = copy.deepcopy(base)
-addition["version"] = "1.1.0"
+base_version = str(base.get("version", ""))
+version_match = re.fullmatch(r"(\d+)\.(\d+)\.\d+(?:[-+].*)?", base_version)
+if version_match is None:
+    raise ValueError(f"unsupported contract version for fixtures: {base_version!r}")
+base_major = int(version_match.group(1))
+base_minor = int(version_match.group(2))
+addition["version"] = f"{base_major}.{base_minor + 1}.0"
+existing_names = {
+    prop["name"]
+    for prop in addition["schema"][0]["properties"]
+    if isinstance(prop, dict) and isinstance(prop.get("name"), str)
+}
+addition_name = "codigo_teste_opcional"
+suffix = 2
+while addition_name in existing_names:
+    addition_name = f"codigo_teste_opcional_{suffix}"
+    suffix += 1
 addition["schema"][0]["properties"].append(
     {
-        "id": "codigo_legado",
-        "name": "codigo_legado",
+        "id": addition_name,
+        "name": addition_name,
         "logicalType": "string",
         "physicalType": "text",
         "required": False,
@@ -70,7 +87,7 @@ removal["schema"][0]["properties"] = removal["schema"][0]["properties"][:-1]
 write("removal.yaml", removal)
 
 removal_major = copy.deepcopy(removal)
-removal_major["version"] = "2.0.0"
+removal_major["version"] = f"{base_major + 1}.0.0"
 write("removal-major.yaml", removal_major)
 
 enum_change = copy.deepcopy(base)
