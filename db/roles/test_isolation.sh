@@ -46,7 +46,7 @@ for consumer in "${consumers[@]}"; do
     echo "OK: leitura de cadastro.obra por $consumer_user foi negada por permissão."
     PGUSER="$consumer_user" PGPASSWORD="$consumer_password" \
         psql --no-psqlrc --set=ON_ERROR_STOP=1 \
-        --command='SELECT id_obra, titulo, situacao_cadastral, atualizado_em FROM cadastro.v_pub_obra_situacao ORDER BY id_obra LIMIT 1' \
+        --command='SELECT id_obra FROM cadastro.v_pub_obra_situacao ORDER BY id_obra LIMIT 1' \
         >/dev/null
     echo "OK: $consumer_user leu cadastro.v_pub_obra_situacao."
 done

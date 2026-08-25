@@ -6,8 +6,7 @@ CREATE MATERIALIZED VIEW IF NOT EXISTS execucao.mv_obra_situacao AS
 SELECT
     id_obra,
     titulo,
-    situacao_cadastral,
-    atualizado_em
+    situacao_cadastral
 FROM cadastro.v_pub_obra_situacao
 WITH DATA;
 
